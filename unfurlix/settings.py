@@ -8,7 +8,6 @@ from tempfile import NamedTemporaryFile
 
 @dataclass
 class Options:
-    tool: str = ""
     keys: str = ""
     titles: str = ""
     base: str = ""

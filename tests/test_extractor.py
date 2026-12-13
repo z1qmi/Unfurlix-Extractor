@@ -1,6 +1,5 @@
-"""Offline tests, including opt-in integration against the actual Windows binary."""
+"""Offline tests against the same NSTool build used by the application."""
 
-import os
 import sys
 import unittest
 from pathlib import Path
@@ -14,7 +13,7 @@ from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from unfurlix.backend import NSTool, key_home
+from unfurlix.backend import BUNDLED_TOOL, NSTool, key_home
 from unfurlix.extraction import Job, space, verify
 from unfurlix.metadata import Cancelled, Problem, Report, Title, classify, read_cnmt
 from unfurlix.settings import Options
@@ -22,7 +21,6 @@ from unfurlix.window import Window
 
 qt = QApplication.instance() or QApplication([])
 qt.setStyle("Fusion")
-tool = os.environ.get("NSTOOL_EXE")
 
 
 class LocalTests(unittest.TestCase):
@@ -116,6 +114,22 @@ class LocalTests(unittest.TestCase):
             with self.assertRaises(Problem):
                 r.feed("   " + name)
 
+    def test_old_executable_setting_and_drop_ignored(self):
+        path = self.root / "prefs.json"
+        path.write_text('{"tool":"untrusted.exe","keys":"sample.keys"}')
+        w = Window(path)
+        self.addCleanup(w.close)
+        self.assertNotIn("tool", w.paths)
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(self.root / "nstool.exe"))])
+        w.dropEvent(QDropEvent(QPointF(2, 2), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
+        w.save()
+        self.assertNotIn("tool", path.read_text())
+        self.assertEqual(w.opts.keys, "sample.keys")
+        self.assertEqual(
+            BUNDLED_TOOL, Path(__file__).resolve().parents[1] / "unfurlix" / "native" / "nstool.exe"
+        )
+
     def test_window(self):
         w = Window(self.root / "prefs.json")
         w.setAttribute(Qt.WA_DontShowOnScreen)
@@ -144,7 +158,6 @@ class LocalTests(unittest.TestCase):
         self.assertTrue(w.start.isVisible())
 
 
-@unittest.skipUnless(tool, "Set NSTOOL_EXE to run real NSTool tests")
 class Integration(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory(prefix="Generated sample ")
@@ -153,7 +166,6 @@ class Integration(unittest.TestCase):
         generate(self.root)
         self.logs = []
         self.o = Options(
-            tool=tool,
             keys=self.file("test.keys"),
             base=self.file("Sample Game.nsp"),
             output=self.file("Result folder"),

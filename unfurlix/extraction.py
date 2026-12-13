@@ -5,7 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .backend import NSTool, key_home
+from .backend import BUNDLED_TOOL, NSTool, key_home
 from .metadata import APP, DLC, PATCH, Problem, Title, classify, read_cnmt, valid_name
 
 
@@ -66,7 +66,8 @@ class Job:
 
     def execute(self):
         o = self.o
-        tool = file_path(o.tool, "NSTool v1.9.2 executable in Settings")
+        if not BUNDLED_TOOL.is_file():
+            raise Problem("Bundled NSTool is missing. Restore the app or rebuild it from source.")
         keys = file_path(o.keys, "production keyset in Settings")
         titles = file_path(o.titles, "title key file in Settings") if o.titles else None
         if not o.romfs and not o.exefs:
@@ -83,15 +84,15 @@ class Job:
         if not o.output:
             raise Problem("Choose a local destination folder.")
         out = Path(o.output).resolve()
-        if any(str(p).startswith("\\\\") for p in (out, keys, tool, *sources, titles or keys)):
-            raise Problem("Choose local drives for input, key files, NSTool and output.")
+        if any(str(p).startswith("\\\\") for p in (out, keys, *sources, titles or keys)):
+            raise Problem("Choose local drives for input, key files and output.")
         out.mkdir(parents=True, exist_ok=True)
         total = sum(p.stat().st_size for p in sources)
         unpack = sum(p.stat().st_size for p in sources if p.suffix.lower() != ".nca")
         space(out, total + unpack)
         self.log(f"Estimated working space · {(total + unpack + 64 * 1024**2) / 1024**3:.2f} GiB.")
         with key_home(titles) as home:
-            self.ns = NSTool(tool, keys, home, self.log, self.interrupted)
+            self.ns = NSTool(BUNDLED_TOOL, keys, home, self.log, self.interrupted)
             self.ns.probe()
             self.work = Path(tempfile.mkdtemp(prefix=".unfurlix-", dir=out))
             self.stage = self.work / "result"

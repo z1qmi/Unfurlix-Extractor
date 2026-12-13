@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QCheckBox,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -154,8 +155,8 @@ class Window(QMainWindow):
         self.add_paths(self.opts.dlc)
         self.set_theme()
         self.log.setPlaceholderText("Extraction steps and warnings will appear here.")
-        if not (self.opts.tool and self.opts.keys):
-            self.write("Select NSTool v1.9.2 and your keyset in Settings to get started.")
+        if not self.opts.keys:
+            self.write("Select your production keyset in Settings to get started.")
         self.start.setFocus()
 
     def picker(self, layout, name, title, placeholder, pattern=None):
@@ -316,7 +317,6 @@ class Window(QMainWindow):
         layout.addWidget(label("Settings", "heading"))
         layout.addWidget(label("Changes are saved automatically on this computer.", "hint"))
         layout.addSpacing(10)
-        self.picker(layout, "tool", "NSTool v1.9.2", "Choose nstool.exe", "Application (*.exe)")
         self.picker(
             layout,
             "keys",
@@ -337,6 +337,9 @@ class Window(QMainWindow):
         layout.addLayout(
             row(label("Appearance"), None, button(" Switch theme", self.toggle_theme, "light"))
         )
+        layout.addLayout(
+            row(label("Built-in NSTool v1.9.2"), None, button("Third-party notices", self.notices))
+        )
         layout.addWidget(
             label(
                 "Use trusted local files. Only paths and preferences are saved in settings.", "hint"
@@ -345,6 +348,31 @@ class Window(QMainWindow):
         v.addWidget(frame)
         v.addStretch()
         return w
+
+    def notices(self):
+        directory = Path(__file__).resolve().parents[1] / "notices"
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Third-party notices")
+        dialog.resize(700, 500)
+        view = QPlainTextEdit(dialog)
+        view.setReadOnly(True)
+        view.setAccessibleName("Third-party notices")
+        try:
+            files = [directory / "README.md", *sorted(directory.glob("*.txt"))]
+            view.setPlainText(
+                "\n\n".join(
+                    p.name + "\n\n" + p.read_text(encoding="utf-8-sig", errors="replace")
+                    for p in files
+                )
+            )
+        except OSError:
+            view.setPlainText(
+                "Notices could not be opened. Check the notices folder in the source project."
+            )
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(view)
+        layout.addLayout(row(None, button("Close", dialog.accept)))
+        dialog.exec()
 
     def set_theme(self):
         self.theme.setProperty("symbol", "light" if self.opts.dark else "dark")
@@ -365,7 +393,7 @@ class Window(QMainWindow):
         self.settings.setText(" Back to extraction" if show else " Settings")
         self.settings.setProperty("symbol", "back" if show else "settings")
         self.set_theme()
-        self.paths["tool" if show else "base"].setFocus()
+        self.paths["keys" if show else "base"].setFocus()
         self.save()
 
     def escape(self):
@@ -414,11 +442,11 @@ class Window(QMainWindow):
                 self.paths["output"].setText(str(p))
             elif ext in (".xci", ".nsp", ".nca"):
                 games.append(str(p))
-            elif ext == ".keys" or p.name.lower() == "nstool.exe":
-                key = "tool" if ext == ".exe" else "titles" if "title" in p.stem.lower() else "keys"
+            elif ext == ".keys":
+                key = "titles" if "title" in p.stem.lower() else "keys"
                 self.paths[key].setText(str(p))
             else:
-                self.write("Skipped an unsupported file. Choose NSP, XCI or NCA.")
+                self.write("Skipped an unsupported file. Choose NSP, XCI, NCA or a key file.")
         pos = event.position().toPoint()
 
         def over(widget):

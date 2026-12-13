@@ -1,4 +1,4 @@
-"""Run only the selected executable. Raw process output never reaches the UI."""
+"""Run the bundled backend. Raw process output never reaches the UI."""
 
 import os
 import re
@@ -11,6 +11,9 @@ from time import monotonic
 from PySide6.QtCore import QProcess, QProcessEnvironment
 
 from .metadata import Cancelled, Problem, Report
+
+# PyInstaller resolves __file__ inside its private bundle directory.
+BUNDLED_TOOL = Path(__file__).resolve().parent / "native" / "nstool.exe"
 
 
 @contextmanager
@@ -52,7 +55,7 @@ class NSTool:
             arg in result.text
             for arg in ["--basenca", "--tik", "--fstree", "--showlayout", "--extract"]
         ):
-            raise Problem("Select the official NSTool v1.9.2 executable in Settings.")
+            raise Problem("The bundled NSTool version check failed. Restore the original app.")
         self.log("NSTool v1.9.2 verified.")
 
     def call(self, path, *, tickets=(), base=None, extracts=(), merging=False):
@@ -86,7 +89,7 @@ class NSTool:
         p.start(str(self.executable), args)
         if not p.waitForStarted(8000):
             raise Problem(
-                "NSTool could not start. Check the executable, permissions and path lengths."
+                "Bundled NSTool could not start. Check local permissions or restore the app."
             )
         report = Report()
         pending = b""

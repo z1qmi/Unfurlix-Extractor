@@ -1,12 +1,12 @@
 # Unfurlix Extractor
 
-A portable Windows x64 front end for [NSTool v1.9.2](https://github.com/jakcron/nstool/releases/tag/v1.9.2). Use only trusted local dumps and key files you are authorized to use. You supply NSTool, the games and the keys.
+Unfurlix Extractor includes [NSTool v1.9.2](https://github.com/jakcron/nstool/tree/v1.9.2) inside one portable Windows x64 executable. You supply only the local dumps and key files you are authorized to use.
 
 ## First run
 
-1. Download the Windows x64 ZIP from the [official v1.9.2 release](https://github.com/jakcron/nstool/releases/tag/v1.9.2) and extract it to a permanent local folder.
-2. Open **Unfurlix Extractor.exe**. The portable build includes Python and PySide6. It is unsigned and requires no installation.
-3. Open **Settings**. Select **nstool.exe** and your own **prod.keys**. Select your **title.keys** if you need it, particularly for a loose NCA without a ticket. The theme button changes the appearance immediately.
+1. Open **Unfurlix Extractor.exe**. It includes Python, PySide6 and NSTool. The build is unsigned and requires no installation.
+2. Open **Settings** and choose your **prod.keys** file.
+3. Select your **title.keys** if needed, particularly for a loose NCA without a ticket. The theme button changes the appearance immediately.
 4. Go **Back to extraction**. Select an NSP or XCI base, optionally add an update, and use **Add** to select multiple DLCs. To work on a single NCA, select it as the base. To remove a DLC, select it and press **Remove** or Delete. Clear old optional selections before starting a new game.
 5. Pick a local destination, select RomFS, ExeFS or both, and choose whether to remove temporary extraction files after success. Keep the destination short and outside synced folders. Leave space for both unpacked archives and extracted content.
 6. Click **Start extraction**. Watch the log, elapsed time and activity indicator. File counts come from NSTool. Large files can take a long time between log entries. Click **Cancel** to stop the job. Click **Open folder** after success.
@@ -33,7 +33,7 @@ The app compares each requested filesystem with NSTool's tree, checks that expec
 ## Local data and recovery
 
 - Settings live at `%LOCALAPPDATA%\Unfurlix Extractor\settings.json`. They store file paths, selections and theme. Closing the app and removing that file resets preferences. The portable EXE can be moved. Preferences stay with the Windows account.
-- Only use a trusted NSTool executable. It runs with your account's permissions. Version detection checks its help output. The app does not download files or send telemetry. Raw NSTool output, key values, command lines and ticket contents are excluded from the UI log.
+- PyInstaller unpacks the built-in backend into its private runtime directory on launch. QProcess uses that exact location. The app ignores any previous executable path and discards it on the next settings save. It does not download files or send telemetry. Raw NSTool output, key values, command lines and ticket contents are excluded from the UI log.
 - NSTool reads the specified production keyset and package tickets. Its v1.9.2 title key lookup uses `HOME/.switch/title.keys`. A selected file already at that location is used directly. Other title key files are copied into a temporary local profile under `%LOCALAPPDATA%\Unfurlix-*` for the job. This profile is removed on normal completion, failure or cancellation, independently of the extraction cleanup option. An abrupt termination may leave it behind. Keep all paths on private local drives.
 - Work is staged in a unique `.unfurlix-*` folder under the destination. It can contain **tickets, unpacked NCAs and plaintext files**. Do not share it. Failed and cancelled jobs retain this directory for inspection. With cleanup disabled, successful runs retain it too. After the job stops you can remove that specific work folder manually. A verified result is renamed into place before optional cleanup. Cancelling during final cleanup cannot undo a published result.
 - The disk check reserves the total input size plus space for unpacking containers and 64 MiB of headroom. It checks again before extracting each filesystem. This estimate can be conservative, particularly for XCI or single-partition jobs, and cannot predict every filesystem overhead.
@@ -57,11 +57,12 @@ The backend checks `--help` on each job. The official v1.9.2 Windows binary exit
 
 ## Development
 
-Use Windows x64 with Python 3.12. From the source folder in PowerShell, run the following to start from source.
+These developer steps are unnecessary for the portable app. For a fresh checkout, use Windows x64 with Python 3.12, Git and the [LLVM-MinGW 20261202 UCRT x86_64 toolchain](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202). Adjust the compiler folder below. The native build fetches [jakcron’s pinned commit](https://github.com/jakcron/nstool/commit/e89ea84bd70c11b67ebec9153fb4a446f18a9d3d) and its five submodules, compiles them and places the result in `unfurlix/native/nstool.exe`. The binary is excluded from Git. The script also accepts an existing clean checkout via `--source`.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe build_nstool.py --compiler "C:\Tools\llvm-mingw-20261202-ucrt-x86_64\bin"
 .\.venv\Scripts\python.exe main.py
 ```
 
@@ -74,4 +75,4 @@ To build the windowed portable executable, run the following. The result is `dis
 
 The Qt window and settings live in `unfurlix/window.py`, `style.py` and `settings.py`. `worker.py` manages the background thread, `backend.py` owns process calls, `metadata.py` parses reports and metadata, and `extraction.py` stages and verifies jobs.
 
-The distribution uses CPython, PyInstaller, PySide6 Essentials, Shiboken and Qt. See [third-party notices](notices/README.md).
+The built-in backend uses jakcron’s unmodified NSTool v1.9.2 source. See [third-party notices](notices/README.md) or open **Settings → Third-party notices** for the licenses.
