@@ -10,9 +10,11 @@ Nine integration tests cover a real QProcess job with generated NSP containers, 
 
 The fixture creates only synthetic unsigned archives with random test material and tiny text payloads. The test Program places RomFS at index 0, a logo at 1 and ExeFS at 2. An encrypted BKTR patch reads the prefix of a file from the base and replaces its ending. The test checks for `Sample Test` in RomFS, `Patch` in ExeFS, and distinct contents under two DLC title IDs. An expected signature warning is emitted for the unsigned base.
 
-**Packaged build** — The v0.1.0 Windows executable passed its startup check. The check runs the PyInstaller bootloader, opens the Qt window and Settings offscreen with temporary preferences, and validates the bundled NSTool help output. Both Windows file and product versions read 0.1.0.
+**Packaged build** — The v0.1.1 Windows executable passed its startup check. The check runs the PyInstaller bootloader, opens the Qt window and Settings offscreen with temporary preferences, and validates the bundled NSTool help output. Both Windows file and product versions read 0.1.1.
 
-Compared the embedded NSTool binary and license notices byte for byte with the build inputs. Inspected the PyInstaller archive for game files, tickets and key files. None were present. Extracted the packaged Python modules and backend to a fresh temporary folder and reran all nine integration tests there. Also ran a GUI job with a generated XCI, patch and two DLCs and checked the settings and license dialog. These extraction checks used the packaged components with Python 3.12 in isolation.
+Launched the packaged Unfurlix Extractor EXE with temporary test settings and invoked Start extraction through Windows UI Automation. The generated XCI, patch and two DLCs produced the expected merged RomFS file, patch ExeFS and both DLC files. The application exited successfully.
+
+Compared the embedded NSTool binary and license notices byte for byte with the build inputs. Inspected the PyInstaller archive for game files, tickets and key files. None were present. Extracted the packaged Python modules and backend to a fresh temporary folder and reran all nine integration tests there. Checked the settings and license dialog in the isolated copy.
 
 **Still unverified** — retail dumps and real tickets, specific titles or versions including TOTK 1.4.3, multi-Program games, games with complex integrity or compression layers, very large file counts, lengthy extractions, nonstandard DLC, and operation on other Windows installations. The tests do not establish universal compatibility.
 

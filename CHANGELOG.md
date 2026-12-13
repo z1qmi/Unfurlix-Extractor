@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.1) · 2026-12-13
+
+Renamed the app, executable and project to Unfurlix Extractor. The app uses a new settings folder. Select your key and game paths again when updating from v0.1.0. Existing settings and extracted files stay in place.
+
 ## [0.1.0](https://github.com/z1qmi/Unfurlix-Extractor/tree/v0.1.0) · 2026-12-13
 
 First Windows x64 release.
