@@ -3,6 +3,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
 from PySide6.QtWidgets import QApplication
+
 from unfurlix.window import Window
 
 

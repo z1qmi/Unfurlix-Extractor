@@ -1,6 +1,7 @@
 """Only paths and preferences belong in settings."""
-from dataclasses import asdict, dataclass, field, fields
+
 import json
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 

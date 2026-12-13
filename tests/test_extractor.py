@@ -1,0 +1,262 @@
+"""Offline tests, including opt-in integration against the actual Windows binary."""
+
+import os
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic
+from unittest.mock import patch
+
+from fixtures import APP, generate, pfs
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QDropEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from unfurlix.backend import NSTool, key_home
+from unfurlix.extraction import Job, space, verify
+from unfurlix.metadata import Cancelled, Problem, Report, Title, classify, read_cnmt
+from unfurlix.settings import Options
+from unfurlix.window import Window
+
+qt = QApplication.instance() or QApplication([])
+qt.setStyle("Fusion")
+tool = os.environ.get("NSTOOL_EXE")
+
+
+class LocalTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory(prefix="Unfurlix test ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def test_settings_recovery(self):
+        path = self.root / "opts.json"
+        options = Options(exefs=False, dlc=["one.nsp"], dark=False)
+        options.save(path)
+        self.assertEqual(Options.load(path), options)
+        path.write_text('{"dark":"false","dlc":[42]}')
+        self.assertEqual(Options.load(path), Options())
+        path.write_text("{")
+        self.assertEqual(Options.load(path), Options())
+
+    def test_cancellation_during_process(self):
+        start = monotonic()
+        ns = NSTool(
+            Path(sys.executable),
+            None,
+            self.root,
+            lambda _: None,
+            lambda: monotonic() - start > 0.25,
+        )
+        with self.assertRaises(Cancelled):
+            ns._run(["-c", "import time; time.sleep(30)"])
+        self.assertLess(monotonic() - start, 5)
+
+    def test_private_profile_cleanup_on_failure(self):
+        file = self.root / "custom.keys"
+        file.write_text("random test data")
+        with self.assertRaises(Problem):
+            with key_home(file) as home:
+                self.assertTrue((home / ".switch" / "title.keys").is_file())
+                raise Problem("Test")
+        self.assertFalse(home.exists())
+        self.assertTrue(file.exists())
+
+    def test_mismatch(self):
+        application = Title(APP, 0, 128, APP + 0x800, [], self.root, {}, [])
+        for kind in (129, 130):
+            other = Title(APP + 0x800, 1, kind, APP + 1, [], self.root, {}, [])
+            with self.assertRaisesRegex(Problem, "another application"):
+                classify([application, other])
+        right = Title(APP + 0x800, 2, 129, APP, [], self.root, {}, [])
+        newer = Title(APP + 0x800, 3, 129, APP, [], self.root, {}, [])
+        self.assertEqual(classify([newer, application, right])[1], newer)
+
+    def test_missing_outputs(self):
+        with self.assertRaises(Problem):
+            verify(self.root, [("missing",)], lambda: None)
+
+    def test_truncated_cnmt(self):
+        path = self.root / "bad.cnmt"
+        path.write_bytes(bytes(14))
+        with self.assertRaises(Problem):
+            read_cnmt(path, path, {}, [])
+
+    def test_disk_full(self):
+        with patch("unfurlix.extraction.shutil.disk_usage") as mock:
+            mock.return_value.free = 1
+            with self.assertRaisesRegex(Problem, "Insufficient space"):
+                space(self.root, 100)
+
+    def test_warning_without_exit_error(self):
+        logs = []
+        ns = NSTool(Path(sys.executable), None, self.root, logs.append, lambda: False)
+        with self.assertRaisesRegex(Problem, "Cannot access the base") as result:
+            ns._run(
+                ["-c", "print('[WARNING] NCA Partition 2 not readable. (secret)')"], merging=True
+            )
+        self.assertNotIn("secret", str(result.exception) + str(logs))
+
+    def test_tree_and_traversal(self):
+        r = Report()
+        for line in (
+            "[ContentArchive/Tree]",
+            " program:/",
+            "  1/",
+            "   Data/",
+            "    nested name",
+            "   sibling/",
+            "    file",
+        ):
+            r.feed(line)
+        self.assertEqual(r.files, [("1", "Data", "nested name"), ("1", "sibling", "file")])
+        for name in ("..", "../escape", r"D:\file", "NUL", "a:b"):
+            with self.assertRaises(Problem):
+                r.feed("   " + name)
+
+    def test_window(self):
+        w = Window(self.root / "prefs.json")
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.resize(800, 610)
+        w.show()
+        self.addCleanup(w.close)
+        qt.processEvents()
+        w.settings.click()
+        self.assertEqual(w.pages.currentIndex(), 1)
+        w.theme.click()
+        self.assertFalse(w.opts.dark)
+        QTest.keyClick(w, Qt.Key_Escape)
+        qt.processEvents()
+        if w.pages.currentIndex():
+            w.settings.click()
+        mime = QMimeData()
+        mime.setUrls(
+            [QUrl.fromLocalFile(str(self.root / x)) for x in ("a.nsp", "b.nsp", "c.nsp", "d.nsp")]
+        )
+        w.dropEvent(QDropEvent(QPointF(2, 2), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
+        self.assertEqual(w.list.count(), 2)
+        w.list.setCurrentRow(1)
+        w.remove.click()
+        w.save()
+        self.assertEqual(len(Options.load(w.prefs).dlc), 1)
+        self.assertTrue(w.start.isVisible())
+
+
+@unittest.skipUnless(tool, "Set NSTOOL_EXE to run real NSTool tests")
+class Integration(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory(prefix="Generated sample ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        generate(self.root)
+        self.logs = []
+        self.o = Options(
+            tool=tool,
+            keys=self.file("test.keys"),
+            base=self.file("Sample Game.nsp"),
+            output=self.file("Result folder"),
+        )
+
+    def file(self, name):
+        return str(self.root / name)
+
+    def extract(self):
+        self.job = Job(self.o, self.logs.append, lambda: False)
+        return self.job.execute()
+
+    def test_nsp_merge_and_dlc(self):
+        self.o.update = self.file("Patch.nsp")
+        self.o.dlc = [self.file("Extra One.nsp"), self.file("Extra Two.nsp")]
+        original = Path(self.o.base).read_bytes()
+        dest = self.extract()
+        self.assertEqual((dest / "romfs/note.txt").read_bytes(), b"Sample Test")
+        self.assertEqual((dest / "exefs/main").read_bytes(), b"Patch")
+        self.assertFalse((dest / "exefs/logo.png").exists())
+        for i, title in enumerate(("Extra One", "Extra Two"), 1):
+            self.assertEqual(
+                (dest / "dlc" / f"{APP + 0x1000 + i:016X}" / "note.txt").read_text(), title
+            )
+        self.assertIsNone(self.job.work)
+        self.assertEqual(Path(self.o.base).read_bytes(), original)
+        for line in Path(self.o.keys).read_text().splitlines():
+            self.assertNotIn(line.split(" = ")[1], str(self.logs))
+
+    def test_xci_and_no_overwrite(self):
+        self.o.base = self.file("Cartridge.xci")
+        self.o.exefs = False
+        self.o.cleanup = False
+        dest = self.extract()
+        self.assertTrue(self.job.work.is_dir())
+        self.assertEqual((dest / "romfs/note.txt").read_text(), "Sample Game")
+        self.assertFalse((dest / "exefs").exists())
+        self.assertNotEqual(self.extract(), dest)
+
+    def test_metadata_over_position(self):
+        self.o.update, self.o.base = self.o.base, self.file("Patch.nsp")
+        self.assertEqual((self.extract() / "romfs/note.txt").read_text(), "Sample Test")
+
+    def test_loose_and_title_keys(self):
+        self.o.base = self.file("Sample.nca")
+        self.o.titles = self.file("local titles.keys")
+        self.o.romfs = False
+        dest = self.extract()
+        self.assertFalse((dest / "romfs").exists())
+        self.assertEqual((dest / "exefs/main").read_text(), "Sample Game")
+
+    def test_inaccessible_base_kept(self):
+        self.o.base = self.file("Sample.nca")
+        self.o.update = self.file("Patch.nsp")
+        with self.assertRaisesRegex(Problem, "Cannot access the base"):
+            self.extract()
+        self.assertTrue(self.job.work.exists())
+        self.assertFalse((Path(self.o.output) / "Sample").exists())
+
+    def test_invalid_keys(self):
+        secret = "not-a-real-key"
+        Path(self.o.keys).write_text("header_key = " + secret)
+        with self.assertRaises(Problem) as result:
+            self.extract()
+        self.assertNotIn(secret, str(self.logs) + str(result.exception))
+        self.assertTrue(self.job.work.exists())
+
+    def test_empty_container(self):
+        Path(self.o.base).write_bytes(pfs({"readme.txt": b"sample"}))
+        with self.assertRaisesRegex(Problem, "metadata"):
+            self.extract()
+
+    def test_cancel_window(self):
+        prefs = self.root / "prefs.json"
+        self.o.save(prefs)
+        w = Window(prefs)
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.show()
+        self.addCleanup(w.close)
+        w.start.click()
+        w.cancel.click()
+        end = monotonic() + 10
+        while w.worker and monotonic() < end:
+            QTest.qWait(20)
+        self.assertEqual(w.status.text(), "Cancelled")
+        self.assertTrue(w.start.isEnabled())
+        self.assertFalse((Path(self.o.output) / "Sample Game").exists())
+
+    def test_gui_job(self):
+        self.o.update = self.file("Patch.nsp")
+        prefs = self.root / "prefs.json"
+        self.o.save(prefs)
+        w = Window(prefs)
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.show()
+        self.addCleanup(w.close)
+        w.start.click()
+        self.assertEqual(w.progress.maximum(), 0)
+        self.assertTrue(w.cancel.isEnabled())
+        end = monotonic() + 20
+        while w.worker and monotonic() < end:
+            QTest.qWait(20)
+        self.assertEqual(w.status.text(), "Complete", w.log.toPlainText())
+        self.assertEqual((w.destination / "romfs/note.txt").read_text(), "Sample Test")
+        self.assertTrue(w.open_folder.isVisible())
+        self.assertFalse(w.cancel.isEnabled())

@@ -1,17 +1,32 @@
-from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QIcon, QPainter, QPixmap, QColor, QFont, QPalette
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QPushButton, QLabel
+from PySide6.QtWidgets import QLabel, QPushButton
 
 MARK = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
 <path d="M8 2h19l9 9v22a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V7a5 5 0 0 1 4-5" fill="#48dbbd"/>
 <path d="M10 2v7h4V2m3 0v7h4V2m3 0v7h3V2" fill="#107565"/>
 <path d="M20 14v13m-6-6 6 6 6-6m-14 11h16" stroke="#092d2a" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>"""
 
-GLYPHS = dict(settings=0xe713, dark=0xe708, light=0xe706, folder=0xe8b7, add=0xe710,
-              remove=0xe738, start=0xe768, cancel=0xe71a, clock=0xe823,
-              files=0xe8b6, log=0xe9d5, back=0xe72b, clear=0xe74d, copy=0xe8c8,
-              open=0xe838, download=0xe896, check=0xe73e)
+GLYPHS = dict(
+    settings=0xE713,
+    dark=0xE708,
+    light=0xE706,
+    folder=0xE8B7,
+    add=0xE710,
+    remove=0xE738,
+    start=0xE768,
+    cancel=0xE71A,
+    clock=0xE823,
+    files=0xE8B6,
+    log=0xE9D5,
+    back=0xE72B,
+    clear=0xE74D,
+    copy=0xE8C8,
+    open=0xE838,
+    download=0xE896,
+    check=0xE73E,
+)
 
 
 def mark(size):
@@ -27,6 +42,17 @@ def symbol(key, color, size=18):
     pix = QPixmap(size * 2, size * 2)
     pix.fill(Qt.transparent)
     painter = QPainter(pix)
+    shapes = {
+        "folder": "M2.5 6a2 2 0 0 1 2-2H10l2 3h7.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z M3 10h18",
+        "files": "M5 3h10l4 4v14H5Z M9 3v5 M13 3v5 M9 16h6",
+        "log": "M2 4h20v16H2Z M6 9l3 3-3 3 M12 15h5",
+    }
+    if key in shapes:
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path stroke="{color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="{shapes[key]}"/></svg>'
+        QSvgRenderer(svg.encode()).render(painter)
+        painter.end()
+        pix.setDevicePixelRatio(2)
+        return pix
     font = QFont("Segoe MDL2 Assets")
     font.setPixelSize((size - 2) * 2)
     painter.setFont(font)
@@ -39,17 +65,24 @@ def symbol(key, color, size=18):
 
 def apply_theme(window, dark):
     if dark:
-        bg, panel, field, edge, line = "#111418","#1b2026","#12161b","#3c4650","#303740"
-        fg, soft, accent, ink, hover = "#f1f5f9","#a2b0bf","#54dec1","#062f29","#2b343e"
+        bg, panel, field, edge, line = "#111418", "#1b2026", "#12161b", "#3c4650", "#303740"
+        fg, soft, accent, ink, hover = "#f1f5f9", "#a2b0bf", "#54dec1", "#062f29", "#2b343e"
     else:
-        bg, panel, field, edge, line = "#f2f5f7","#ffffff","#f9fbfc","#bac6ce","#d6dfe5"
-        fg, soft, accent, ink, hover = "#15212c","#526372","#007565","#ffffff","#e5edf0"
+        bg, panel, field, edge, line = "#f2f5f7", "#ffffff", "#f9fbfc", "#bac6ce", "#d6dfe5"
+        fg, soft, accent, ink, hover = "#15212c", "#526372", "#007565", "#ffffff", "#e5edf0"
     pal = window.palette()
-    for role, value in [(QPalette.Window,bg),(QPalette.Base,field),(QPalette.Text,fg),
-                        (QPalette.WindowText,fg),(QPalette.PlaceholderText,soft),
-                        (QPalette.Highlight,accent),(QPalette.HighlightedText,ink),
-                        (QPalette.ButtonText,fg),(QPalette.Button,panel)]:
-        pal.setColor(role,QColor(value))
+    for role, value in [
+        (QPalette.Window, bg),
+        (QPalette.Base, field),
+        (QPalette.Text, fg),
+        (QPalette.WindowText, fg),
+        (QPalette.PlaceholderText, soft),
+        (QPalette.Highlight, accent),
+        (QPalette.HighlightedText, ink),
+        (QPalette.ButtonText, fg),
+        (QPalette.Button, panel),
+    ]:
+        pal.setColor(role, QColor(value))
     window.setPalette(pal)
     window.setStyleSheet(f"""
     QWidget {{color:{fg}; font:14px "Segoe UI";}}
@@ -73,11 +106,11 @@ def apply_theme(window, dark):
     QPushButton:disabled {{background:transparent;color:{soft};border-color:{line};font-weight:400}}
     QPushButton#primary {{background:{accent};color:{ink};border:2px solid {accent};
                           font-weight:700;min-height:39px;padding:0 20px}}
-    QPushButton#primary:hover {{background:{'#7eead2' if dark else '#005e50'}}}
-    QPushButton#primary:pressed {{background:{'#32bfa3' if dark else '#004839'}}}
+    QPushButton#primary:hover {{background:{"#7eead2" if dark else "#005e50"}}}
+    QPushButton#primary:pressed {{background:{"#32bfa3" if dark else "#004839"}}}
     QPushButton#primary:disabled {{background:{edge};border-color:{edge};color:{panel}}}
     QLineEdit,QListWidget,QPlainTextEdit {{background:{field};border:1px solid {edge}; border-radius:6px; padding:0 10px}}
-    QLineEdit {{min-height:34px}}
+    QLineEdit {{min-height:34px;placeholder-text-color:{soft}}}
     QListWidget {{padding:4px}}
     QListWidget::item {{padding:4px}}
     QListWidget::item:selected {{background:{accent};color:{ink};border-radius:3px}}
@@ -97,9 +130,9 @@ def apply_theme(window, dark):
     """)
     for b in window.findChildren(QPushButton):
         if key := b.property("symbol"):
-            b.setIcon(QIcon(symbol(key, ink if b.objectName()=="primary" else fg)))
-            b.setIconSize(QSize(18,18))
+            b.setIcon(QIcon(symbol(key, ink if b.objectName() == "primary" else fg)))
+            b.setIconSize(QSize(18, 18))
     for label in window.findChildren(QLabel):
         if key := label.property("symbol"):
-            label.setPixmap(symbol(key,soft,20))
-    window.checkmark = symbol("check",ink,16)
+            label.setPixmap(symbol(key, soft, 20))
+    window.checkmark = symbol("check", ink, 16)
