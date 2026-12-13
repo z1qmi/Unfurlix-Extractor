@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.spec
+*.keys
+*.tik
+*.nca
+*.xci
+*.nsp
+*.exe
+settings.json
+.ruff_cache/
