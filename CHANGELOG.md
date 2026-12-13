@@ -1,0 +1,14 @@
+# Changelog
+
+## [0.1.0](https://github.com/z1qmi/Unfurlix-Extractor/tree/v0.1.0) · 2026-12-13
+
+First Windows x64 release.
+
+- Bundled NSTool v1.9.2 compiled from jakcron’s source.
+- File pickers and drag and drop for NSP, XCI and individual NCA files.
+- Metadata checks for base, update and DLC compatibility, with separate RomFS and ExeFS options.
+- Patch merging, automatic ticket handling and DLC output by title ID.
+- Local key selection, saved preferences, two themes, live log, cancellation and elapsed time.
+- Disk space checks and output verification before optional cleanup.
+
+Generated test archives passed. Retail games, real tickets and large multi-program dumps remain unverified.

@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import __version__
 from .settings import Options
 from .style import apply_theme, mark
 from .worker import Worker
@@ -136,7 +137,14 @@ class Window(QMainWindow):
         self.theme = button("", self.toggle_theme, role="flat")
         self.settings = button(" Settings", self.flip, "settings")
         v.addLayout(
-            row(logo, label("Unfurlix Extractor", "brand"), None, self.theme, self.settings)
+            row(
+                logo,
+                label("Unfurlix Extractor", "brand"),
+                label(f"v{__version__}", "hint"),
+                None,
+                self.theme,
+                self.settings,
+            )
         )
         self.pages = QStackedWidget()
         self.pages.addWidget(self.extraction_page())

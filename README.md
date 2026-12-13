@@ -1,10 +1,25 @@
 # Unfurlix Extractor
 
-Unfurlix Extractor includes [NSTool v1.9.2](https://github.com/jakcron/nstool/tree/v1.9.2) inside one portable Windows x64 executable. You supply only the local dumps and key files you are authorized to use.
+Extract RomFS, ExeFS and DLC from your own Nintendo Switch dumps on Windows x64. Unfurlix Extractor includes [NSTool v1.9.2](https://github.com/jakcron/nstool/tree/v1.9.2) in a portable app. No command line or separate installation is required.
+
+**[Latest Windows x64 release](https://github.com/z1qmi/Unfurlix-Extractor/releases/latest)** | [Testing](TESTING.md)
+
+> **Early release.** Tested with generated encrypted archives. Compatibility with commercial games and real tickets remains unverified. Use trusted local dumps and keys you are authorized to use. No keys, tickets or game data are included.
+
+![Unfurlix Extractor showing game inputs, filesystem options and the extraction log](docs/extractor.png)
+
+[View the light theme](docs/light.png)
+
+## What you can do
+
+- Drop an NSP, XCI or individual NCA onto the window.
+- Choose RomFS, ExeFS or both. The app inspects filesystem types and contents to find the right partitions.
+- Apply a matching update and extract multiple DLCs into separate title ID folders.
+- Follow the activity log and elapsed time, cancel a job or keep the work folder for inspection.
 
 ## First run
 
-1. Open **Unfurlix Extractor.exe**. It includes Python, PySide6 and NSTool. The build is unsigned and requires no installation.
+1. Extract the Windows x64 ZIP and open **Unfurlix Extractor.exe**. The build is unsigned. The source code ZIP is for developers.
 2. Open **Settings** and choose your **prod.keys** file.
 3. Select your **title.keys** if needed, particularly for a loose NCA without a ticket. The theme button changes the appearance immediately.
 4. Go **Back to extraction**. Select an NSP or XCI base, optionally add an update, and use **Add** to select multiple DLCs. To work on a single NCA, select it as the base. To remove a DLC, select it and press **Remove** or Delete. Clear old optional selections before starting a new game.
@@ -71,8 +86,19 @@ To build the windowed portable executable, run the following. The result is `dis
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
 .\.venv\Scripts\python.exe build_windows.py
+.\.venv\Scripts\python.exe package_release.py
 ```
+
+The packaging script runs the startup check, verifies the embedded backend and creates a ZIP with a SHA-256 checksum under `release/`.
 
 The Qt window and settings live in `unfurlix/window.py`, `style.py` and `settings.py`. `worker.py` manages the background thread, `backend.py` owns process calls, `metadata.py` parses reports and metadata, and `extraction.py` stages and verifies jobs.
 
-The built-in backend uses jakcron’s unmodified NSTool v1.9.2 source. See [third-party notices](notices/README.md) or open **Settings → Third-party notices** for the licenses.
+## Thanks
+
+Thank you to [jakcron](https://github.com/jakcron) for [NSTool](https://github.com/jakcron/nstool), which reads and extracts the game archives. This project builds the unmodified v1.9.2 source. Thanks also to the contributors to Qt for Python, PyInstaller and the libraries listed in the [third-party notices](notices/README.md).
+
+## Contributing and licensing
+
+See [Contributing](CONTRIBUTING.md) for tests and bug reports. Never post keys, tickets, game files or work folders. For sensitive issues, follow the [security reporting instructions](SECURITY.md).
+
+Unfurlix Extractor is released under the [MIT License](LICENSE). NSTool and other bundled components retain their own licenses, also available in **Settings → Third-party notices**. This is an independent project with no affiliation with Nintendo.
