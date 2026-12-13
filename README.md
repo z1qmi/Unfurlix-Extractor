@@ -93,6 +93,11 @@ The packaging script runs the startup check, verifies the embedded backend and c
 
 The Qt window and settings live in `unfurlix/window.py`, `style.py` and `settings.py`. `worker.py` manages the background thread, `backend.py` owns process calls, `metadata.py` parses reports and metadata, and `extraction.py` stages and verifies jobs.
 
+## Contributors
+
+- [@z1qmi](https://github.com/z1qmi) — Project creator and maintainer. Defined the extraction workflow and feature requirements.
+- [@codex](https://github.com/codex) — OpenAI coding agent. Implemented the Windows app, automated tests and release tooling.
+
 ## Thanks
 
 Thank you to [jakcron](https://github.com/jakcron) for [NSTool](https://github.com/jakcron/nstool), which reads and extracts the game archives. This project builds the unmodified v1.9.2 source. Thanks also to the contributors to Qt for Python, PyInstaller and the libraries listed in the [third-party notices](notices/README.md).
