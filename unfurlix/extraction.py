@@ -274,7 +274,7 @@ class Job:
             if not enabled:
                 continue
             part, expected = layout.locate(kind)
-            target = parent if dlc else parent / kind
+            target = parent / kind
             jobs.append((f"/{part}", target))
             checks.append((target, expected))
             self.log(

@@ -2,7 +2,7 @@
 
 Extract RomFS, ExeFS and DLC from your own Nintendo Switch dumps on Windows x64. Unfurlix Extractor includes [NSTool v1.9.2](https://github.com/jakcron/nstool/tree/v1.9.2) in a portable app. No command line or separate installation is required.
 
-**[Download v0.1.1 for Windows x64](https://github.com/z1qmi/Unfurlix-Extractor/releases/download/v0.1.1/Unfurlix-Extractor-v0.1.1-windows-x64.zip)** · [Release notes and checksum](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.1) · [Testing](TESTING.md)
+**[Download v0.1.2 for Windows x64](https://github.com/z1qmi/Unfurlix-Extractor/releases/download/v0.1.2/Unfurlix-Extractor-v0.1.2-windows-x64.zip)** · [Release notes and checksum](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.2) · [Testing](TESTING.md)
 
 > **Early release.** Tested with generated encrypted archives. Compatibility with commercial games and real tickets remains unverified. Use trusted local dumps and keys you are authorized to use. No keys, tickets or game data are included.
 
@@ -37,11 +37,13 @@ Game Name/
   exefs/
   romfs/
   dlc/
-    0100000000AB1001/
-    0100000000AB1002/
+    0100000000AB1001/romfs/
+    0100000000AB1002/romfs/
 ```
 
-Existing folders are preserved. Repeated runs add a numeric suffix such as `Game Name (2)`. Extra Program indices go under `programs/<index>`. DLC Data content is exported separately whenever a DLC is supplied, even for an ExeFS-only base job. Multiple Data indices within a DLC get subfolders.
+Existing folders are preserved. Repeated runs add a numeric suffix such as `Game Name (2)`. Extra Program indices go under `programs/<index>`. DLC Data content is exported separately whenever a DLC is supplied, even for an ExeFS-only base job. If a DLC has multiple Data indices, each gets its own `dlc/<TitleID>/<index>/romfs/` folder to prevent file collisions.
+
+For [FE3H Recomp](https://gitlab.com/onerag90/fe3h-recomp/-/blob/fe3h/README.md#dlc), select the game folder containing `exefs`, `romfs` and `dlc` during setup. Use game version 1.2.0. Keep each DLC separate from the base game. For a single-index pack extracted with v0.1.1, move its loose contents into a new `romfs` folder inside its title ID folder, or extract again with v0.1.2. Existing output is never migrated automatically.
 
 The app compares each requested filesystem with NSTool's tree, checks that expected paths exist and rejects an all-empty result or colliding names. It checks referenced NCA sizes against package metadata. These checks do not authenticate the dump or perform a byte-for-byte integrity check of every extracted file.
 

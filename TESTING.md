@@ -2,7 +2,11 @@
 
 Tested on Windows x64 with Python 3.12.10, PySide6 Essentials 6.12.1, PyInstaller 6.22.3 and NSTool v1.9.2 compiled locally from jakcron’s unmodified commit `e89ea84bd70c11b67ebec9153fb4a446f18a9d3d` and pinned submodules. No commercial games or console keys were used.
 
-## Results
+## v0.1.2 results
+
+All 21 tests passed, including ten integration tests. The updated merge test checks that each of two DLC packs has its own `romfs/note.txt` and no loose copy or ExeFS folder. A new test checks that selecting ExeFS alone for the base game still exports DLC RomFS. These tests use synthetic data. FE3H Recomp and retail DLC have not been tested.
+
+## v0.1.1 results
 
 **20 tests passed** using the built-in backend. Eleven local tests cover preferences, rejection of legacy executable preferences and dropped executables, GUI selections and drag/drop, cancellation during a process, private profile cleanup, mismatch rejection, disk checks, truncated tables, unsafe paths, missing outputs and unreadable-partition warnings even with a zero exit code.
 

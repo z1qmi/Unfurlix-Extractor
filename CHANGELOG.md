@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.2) · 2026-12-19
+
+DLC files now go under `dlc/<TitleID>/romfs/` to match FE3H Recomp’s documented layout. Packs with multiple Data indices retain separate index folders above each `romfs`. Existing extractions are unchanged.
+
 ## [0.1.1](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.1) · 2026-12-13
 
 Renamed the app, executable and project to Unfurlix Extractor. The app uses a new settings folder. Select your key and game paths again when updating from v0.1.0. Existing settings and extracted files stay in place.

@@ -187,13 +187,23 @@ class Integration(unittest.TestCase):
         self.assertEqual((dest / "exefs/main").read_bytes(), b"Patch")
         self.assertFalse((dest / "exefs/logo.png").exists())
         for i, title in enumerate(("Extra One", "Extra Two"), 1):
-            self.assertEqual(
-                (dest / "dlc" / f"{APP + 0x1000 + i:016X}" / "note.txt").read_text(), title
-            )
+            pack = dest / "dlc" / f"{APP + 0x1000 + i:016X}"
+            self.assertEqual((pack / "romfs/note.txt").read_text(), title)
+            self.assertFalse((pack / "note.txt").exists())
+            self.assertFalse((pack / "exefs").exists())
         self.assertIsNone(self.job.work)
         self.assertEqual(Path(self.o.base).read_bytes(), original)
         for line in Path(self.o.keys).read_text().splitlines():
             self.assertNotIn(line.split(" = ")[1], str(self.logs))
+
+    def test_dlc_romfs_with_exefs_only_base(self):
+        self.o.romfs = False
+        self.o.dlc = [self.file("Extra One.nsp")]
+        dest = self.extract()
+        self.assertFalse((dest / "romfs").exists())
+        self.assertTrue((dest / "exefs/main").is_file())
+        pack = dest / "dlc" / f"{APP + 0x1001:016X}"
+        self.assertEqual((pack / "romfs/note.txt").read_text(), "Extra One")
 
     def test_xci_and_no_overwrite(self):
         self.o.base = self.file("Cartridge.xci")
