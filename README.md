@@ -4,9 +4,9 @@ Extract RomFS, ExeFS and DLC from your own Nintendo Switch dumps on Windows x64.
 
 **[Download v0.2.0 for Windows x64](https://github.com/z1qmi/Unfurlix-Extractor/releases/download/v0.2.0/Unfurlix-Extractor-v0.2.0-windows-x64.zip)** · [Release notes and checksum](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.2.0) · [Testing](TESTING.md)
 
-> **Early release.** Tested with generated encrypted archives. Compatibility with commercial games and real tickets remains unverified. Use trusted local dumps and keys you are authorized to use. No keys, tickets or game data are included.
+> **Early release.** Tested with generated encrypted archives. Compatibility with retail archives and real tickets remains unverified. Use trusted local dumps and keys you are authorized to use. No keys, tickets or archive contents are included.
 
-![Unfurlix Extractor showing game inputs, filesystem options and the extraction log](docs/extractor.png)
+![Unfurlix Extractor showing input files, filesystem options and the extraction log](docs/extractor.png)
 
 [View the light theme](docs/light.png)
 
@@ -22,7 +22,7 @@ Extract RomFS, ExeFS and DLC from your own Nintendo Switch dumps on Windows x64.
 1. Extract the Windows x64 ZIP and open **Unfurlix Extractor.exe**. The build is unsigned. The source code ZIP is for developers.
 2. Open **Settings** and choose your **prod.keys** file.
 3. Select your **title.keys** if needed, particularly for a loose NCA without a ticket. The theme button changes the appearance immediately.
-4. Go **Back to extraction**. Select an NSP, NSZ, XCI or XCZ base, optionally add an update, and use **Add** to select multiple DLCs. To work on a single NCA, select it as the base. To remove a DLC, select it and press **Remove** or Delete. Clear old optional selections before starting a new game.
+4. Go **Back to extraction**. Select an NSP, NSZ, XCI or XCZ base, optionally add an update, and use **Add** to select multiple DLCs. To work on a single NCA, select it as the base. To remove a DLC, select it and press **Remove** or Delete. Clear old optional selections before switching to a different base package.
 5. Pick a local destination, select RomFS, ExeFS or both, and choose whether to remove temporary extraction files after success. Keep the destination short and outside synced folders. Leave space for both unpacked archives and extracted content.
 6. Click **Start extraction**. Watch the log, elapsed time and activity indicator. File counts come from NSTool. Large files can take a long time between log entries. Click **Cancel** to stop the job. Click **Open folder** after success.
 
@@ -32,10 +32,10 @@ Drag a group of files onto the window or target the base, update or DLC field. T
 
 ## Output and verification
 
-The top-level name comes from the base file name without the extension. For example, `Game Name.nsp` produces the following layout when both filesystems and DLC are selected.
+The top-level name comes from the base file name without the extension. For example, `Sample.nsp` produces the following layout when both filesystems and DLC are selected.
 
 ```text
-Game Name/
+Sample/
   exefs/
   romfs/
   dlc/
@@ -43,9 +43,9 @@ Game Name/
     0100000000AB1002/romfs/
 ```
 
-Existing folders are preserved. Repeated runs add a numeric suffix such as `Game Name (2)`. Extra Program indices go under `programs/<index>`. DLC Data content is exported separately whenever a DLC is supplied, even for an ExeFS-only base job. If a DLC has multiple Data indices, each gets its own `dlc/<TitleID>/<index>/romfs/` folder to prevent file collisions.
+Existing folders are preserved. Repeated runs add a numeric suffix such as `Sample (2)`. Extra Program indices go under `programs/<index>`. DLC Data content is exported separately whenever a DLC is supplied, even for an ExeFS-only base job. If a DLC has multiple Data indices, each gets its own `dlc/<TitleID>/<index>/romfs/` folder to prevent file collisions.
 
-For [FE3H Recomp](https://gitlab.com/onerag90/fe3h-recomp/-/blob/fe3h/README.md#dlc), select the game folder containing `exefs`, `romfs` and `dlc` during setup. Use game version 1.2.0. Keep each DLC separate from the base game. For a single-index pack extracted with v0.1.1, move its loose contents into a new `romfs` folder inside its title ID folder, or extract again with v0.2.0. Existing output is never migrated automatically.
+For a single-index pack extracted with v0.1.1, move its loose contents into a new `romfs` folder inside its title ID folder, or extract again with v0.2.0. Existing output is never migrated automatically.
 
 The app compares each requested filesystem with NSTool's tree, checks that expected paths exist and rejects an all-empty result or colliding names. It checks referenced NCA sizes against package metadata. These checks do not authenticate the dump or perform a byte-for-byte integrity check of every extracted file.
 
@@ -69,11 +69,11 @@ The backend checks `--help` on each job. The official v1.9.2 Windows binary exit
 ## Troubleshooting and limits
 
 - **Cannot access the base or patch** — Try the base alone. Check that both dumps are complete and from the same application, that your keys cover both key generations, and that both tickets or the corresponding title keys are available. Prefer packaged inputs when available. NSTool v1.9.2 does not import personalised tickets. Use your own matching title keys if required.
-- **Missing metadata or ambiguous filesystems** — Use an intact NSP, NSZ, XCI or XCZ with standard content-ID file names. Only the secure XCI partition is used. Multi-game packages, sparse storage and split dumps are unsupported. An empty or ambiguous requested filesystem fails safely.
+- **Missing metadata or ambiguous filesystems** — Use an intact NSP, NSZ, XCI or XCZ with standard content-ID file names. Only the secure XCI partition is used. Packages with multiple base applications, sparse storage and split dumps are unsupported. An empty or ambiguous requested filesystem fails safely.
 - **Loose NCAs** — Program archives support filesystem selection. A standalone Data or Control archive needs RomFS enabled. A Meta archive exports metadata under `metadata/`. For loose updates, use the update field with the correct base. Program IDs can be checked, but package version or role cannot be proven without CNMT. Loose DLC identification uses the standard title ID range. A DLC with a nonstandard ID should be supplied in its original package.
 - **Compressed format limits** — Solid Zstandard streams and NCZBLOCK v2 type 1 blocks from 16 KiB to 64 MiB are supported. Use standard content-ID names. Loose NCZ files, larger blocks and nonstandard layouts are unsupported. A content ID mismatch stops extraction.
 - **Path or write errors** — Try a short local destination with write access. Spaces are supported. Windows-reserved characters, case collisions, very long paths, unusual name encodings and names that conflict with NSTool's indented tree output may fail. The tree is kept in memory during inspection, so very large file counts use more RAM.
-- **Scope of testing** — See [TESTING.md](TESTING.md). The tests used generated content. No commercial game, including Zelda TOTK 1.4.3, was used to validate this build.
+- **Scope of testing** — See [TESTING.md](TESTING.md). This build was tested only with generated archives.
 
 ## Development
 
@@ -105,10 +105,10 @@ The Qt window and settings live in `unfurlix/window.py`, `style.py` and `setting
 
 ## Thanks
 
-Thanks to [nicoboss and NSZ contributors](https://github.com/nicoboss/nsz) for the compression format and reference implementation. Thank you to [jakcron](https://github.com/jakcron) for [NSTool](https://github.com/jakcron/nstool), which reads and extracts the game archives. This project builds the unmodified v1.9.2 source. Thanks also to the contributors to Qt for Python, PyInstaller and the libraries listed in the [third-party notices](notices/README.md).
+Thanks to [nicoboss and NSZ contributors](https://github.com/nicoboss/nsz) for the compression format and reference implementation. Thank you to [jakcron](https://github.com/jakcron) for [NSTool](https://github.com/jakcron/nstool), which reads and extracts the archives. This project builds the unmodified v1.9.2 source. Thanks also to the contributors to Qt for Python, PyInstaller and the libraries listed in the [third-party notices](notices/README.md).
 
 ## Contributing and licensing
 
-See [Contributing](CONTRIBUTING.md) for tests and bug reports. Never post keys, tickets, game files or work folders. For sensitive issues, follow the [security reporting instructions](SECURITY.md).
+See [Contributing](CONTRIBUTING.md) for tests and bug reports. Never post keys, tickets, source archives or work folders. For sensitive issues, follow the [security reporting instructions](SECURITY.md).
 
 Unfurlix Extractor is released under the [MIT License](LICENSE). NSTool and other bundled components retain their own licenses, also available in **Settings → Third-party notices**. This is an independent project with no affiliation with Nintendo.
