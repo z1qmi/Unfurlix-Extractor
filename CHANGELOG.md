@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 · 2026-12-23
+## [0.2.1](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.2.1) · 2026-12-23
 
 - Accept zero-byte files, including entire DLC packs of empty markers, when each file matches its source length.
 - Check extracted paths and lengths before publishing the result. A failed verification retains the work folder.
@@ -14,11 +14,11 @@
 
 ## [0.1.2](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.2) · 2026-12-19
 
-DLC files now go under `dlc/<TitleID>/romfs/` to match FE3H Recomp’s documented layout. Packs with multiple Data indices retain separate index folders above each `romfs`. Existing extractions are unchanged.
+DLC files now go under `dlc/<TitleID>/romfs/`. Packs with multiple Data indices retain separate index folders above each `romfs`. Existing extractions are unchanged.
 
 ## [0.1.1](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.1) · 2026-12-13
 
-Renamed the app, executable and project to Unfurlix Extractor. The app uses a new settings folder. Select your key and game paths again when updating from v0.1.0. Existing settings and extracted files stay in place.
+Renamed the app, executable and project to Unfurlix Extractor. The app uses a new settings folder. Select your key and input paths again when updating from v0.1.0. Existing settings and extracted files stay in place.
 
 ## [0.1.0](https://github.com/z1qmi/Unfurlix-Extractor/tree/v0.1.0) · 2026-12-13
 
@@ -31,4 +31,4 @@ First Windows x64 release.
 - Local key selection, saved preferences, two themes, live log, cancellation and elapsed time.
 - Disk space checks and output verification before optional cleanup.
 
-Generated test archives passed. Retail games, real tickets and large multi-program dumps remain unverified.
+Generated test archives passed. Retail archives, real tickets and large multi-program dumps remain unverified.

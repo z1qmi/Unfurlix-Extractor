@@ -2,7 +2,7 @@
 
 Extract RomFS, ExeFS and DLC from your own Nintendo Switch dumps on Windows x64. Unfurlix Extractor includes [NSTool v1.9.2](https://github.com/jakcron/nstool/tree/v1.9.2) in a portable app. No command line or separate installation is required.
 
-**Windows x64 · v0.2.1** · [Published releases and checksums](https://github.com/z1qmi/Unfurlix-Extractor/releases) · [Changelog](CHANGELOG.md) · [Testing](TESTING.md)
+**[Download v0.2.1 for Windows x64](https://github.com/z1qmi/Unfurlix-Extractor/releases/download/v0.2.1/Unfurlix-Extractor-v0.2.1-windows-x64.zip)** · [SHA-256 checksum](https://github.com/z1qmi/Unfurlix-Extractor/releases/download/v0.2.1/Unfurlix-Extractor-v0.2.1-windows-x64.zip.sha256) · [Release notes](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.2.1) · [Changelog](CHANGELOG.md) · [Testing](TESTING.md)
 
 > **Early release.** All 32 tests passed using synthetic inputs. Retail archives, real tickets and multi-gigabyte packages remain unverified. Use trusted local dumps and keys you are authorized to use. No keys, tickets or archive contents are included.
 
