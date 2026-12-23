@@ -29,6 +29,31 @@ class LocalTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    def test_xcz_member_paths(self):
+        from fixtures import sparse_hfs
+
+        from unfurlix.compression import unpack_xcz
+
+        header = bytes(256) + b"HEAD" + bytes(0xF000 - 260)
+        source = self.root / "Unsafe.xcz"
+        for names in ({"../outside.nca": b"x"}, {"A.nca": b"x", "a.nca": b"y"}):
+            source.write_bytes(header + sparse_hfs({"secure": sparse_hfs(names)}))
+            with self.assertRaises(Problem):
+                unpack_xcz(source, self.root / "files", lambda: None)
+        self.assertFalse((self.root / "outside.nca").exists())
+
+    def test_raw_block_and_truncation(self):
+        from io import BytesIO
+        from struct import pack
+
+        from unfurlix.compression import chunks
+
+        body = b"partial raw block"
+        header = pack("<8sBBBBIQI", b"NCZBLOCK", 2, 1, 0, 14, 1, len(body), len(body))
+        self.assertEqual(list(chunks(BytesIO(header + body), len(body), lambda: None)), [body])
+        with self.assertRaises(Problem):
+            list(chunks(BytesIO(header + body[:-1]), len(body), lambda: None))
+
     def test_settings_recovery(self):
         path = self.root / "opts.json"
         options = Options(exefs=False, dlc=["one.nsp"], dark=False)
@@ -147,7 +172,7 @@ class LocalTests(unittest.TestCase):
             w.settings.click()
         mime = QMimeData()
         mime.setUrls(
-            [QUrl.fromLocalFile(str(self.root / x)) for x in ("a.nsp", "b.nsp", "c.nsp", "d.nsp")]
+            [QUrl.fromLocalFile(str(self.root / x)) for x in ("a.XCZ", "b.nsz", "c.NSZ", "d.nsp")]
         )
         w.dropEvent(QDropEvent(QPointF(2, 2), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier))
         self.assertEqual(w.list.count(), 2)
@@ -177,6 +202,60 @@ class Integration(unittest.TestCase):
     def extract(self):
         self.job = Job(self.o, self.logs.append, lambda: False)
         return self.job.execute()
+
+    def test_mixed_compressed(self):
+        generate(self.root, compressed=True)
+        self.o.base = self.file("Cartridge.xcz")
+        self.o.update = self.file("Patch.nsz")
+        self.o.dlc = [self.file("Extra One.nsz"), self.file("Extra Two.nsp")]
+        dest = self.extract()
+        self.assertEqual((dest / "romfs/note.txt").read_bytes(), b"Sample Test")
+        self.assertEqual((dest / "exefs/main").read_bytes(), b"Patch")
+        for i, name in enumerate(("Extra One", "Extra Two"), 1):
+            self.assertEqual(
+                (dest / "dlc" / f"{APP + 0x1000 + i:016X}" / "romfs/note.txt").read_text(), name
+            )
+        self.assertEqual(self.logs.count("Restored NCA content ID verified."), 3)
+        self.assertIsNone(self.job.work)
+
+    def test_normal_xcz_table(self):
+        generate(self.root, compressed=True)
+        self.o.base = self.file("Standard.xcz")
+        self.assertEqual((self.extract() / "exefs/main").read_text(), "Sample Game")
+
+    def test_damaged_nsz(self):
+        generate(self.root, compressed=True)
+        source = self.root / "Sample Game.nsz"
+        self.o.base = str(source)
+        data = bytearray(source.read_bytes())
+        data[data.index(b"NCZSECTN") - 1] ^= 1
+        source.write_bytes(data)
+        with self.assertRaisesRegex(Problem, "content ID mismatch"):
+            self.extract()
+        self.assertIsNone(self.job.result)
+        self.assertEqual(source.read_bytes(), data)
+
+    def test_cancel_restore(self):
+        generate(self.root, compressed=True)
+        self.o.base = self.file("Cartridge.xcz")
+        job = Job(
+            self.o,
+            self.logs.append,
+            lambda: any("Restoring compressed" in line for line in self.logs),
+        )
+        with self.assertRaises(Cancelled):
+            job.execute()
+        self.assertIsNone(job.result)
+        self.assertTrue(job.work.exists())
+
+    def test_solid_nsz(self):
+        generate(self.root, compressed=True)
+        self.o.base = self.file("Sample Game.nsz")
+        original = Path(self.o.base).read_bytes()
+        dest = self.extract()
+        self.assertEqual(dest.name, "Sample Game")
+        self.assertEqual((dest / "romfs/note.txt").read_text(), "Sample Game")
+        self.assertEqual(Path(self.o.base).read_bytes(), original)
 
     def test_nsp_merge_and_dlc(self):
         self.o.update = self.file("Patch.nsp")
@@ -265,7 +344,10 @@ class Integration(unittest.TestCase):
         self.assertFalse((Path(self.o.output) / "Sample Game").exists())
 
     def test_gui_job(self):
-        self.o.update = self.file("Patch.nsp")
+        generate(self.root, compressed=True)
+        self.o.base = self.file("Cartridge.xcz")
+        self.o.update = self.file("Patch.nsz")
+        self.o.dlc = [self.file("Extra One.nsz")]
         prefs = self.root / "prefs.json"
         self.o.save(prefs)
         w = Window(prefs)

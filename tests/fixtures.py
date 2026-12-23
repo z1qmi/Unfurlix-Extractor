@@ -111,7 +111,7 @@ def xci(files):
     return data + root
 
 
-def generate(folder):
+def generate(folder, compressed=False):
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
     key = os.urandom(32)
@@ -127,6 +127,8 @@ def generate(folder):
         if num < 2:
             parts[1] = (1, pfs({"logo.png": b"logo"}))
             parts[2] = (1, pfs({"main": name.encode(), "main.npdm": b"test"}))
+        if compressed:
+            parts[0] = (0, parts[0][1] + bytes(65536))
         rights = title.to_bytes(8, "big") + bytes(8)
         body_key = os.urandom(16)
         wrapped = Cipher(algorithms.AES(kek), modes.ECB()).encryptor().update(body_key)
@@ -154,4 +156,49 @@ def generate(folder):
         (folder / (name + ".nsp")).write_bytes(pfs(files))
         if num == 0:
             (folder / "Cartridge.xci").write_bytes(xci(files))
+        if compressed:
+            compressed_files(folder, name, files, archive, digest[:16].hex(), body_key, num)
     (folder / "local titles.keys").write_text(title_keys)
+
+
+def compressed_files(folder, name, files, archive, cid, key, num):
+    import zstandard
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    files = files.copy()
+    data = archive[0x4000:]
+    mode = 1 if num == 1 else 3
+    if mode == 3:
+        ctr = modes.CTR((0x4000 // 16).to_bytes(16, "big"))
+        data = Cipher(algorithms.AES(key), ctr).encryptor().update(data)
+    section = pack("<8sQQQQ8x16s16x", b"NCZSECTN", 1, 0x4000, len(data), mode, key)
+    prefix = archive[:0x4000] + section
+    encode = zstandard.ZstdCompressor().compress
+    del files[cid + ".nca"]
+    member = cid + ".ncz"
+    files[member] = prefix + encode(data)
+    (folder / (name + ".nsz")).write_bytes(pfs(files))
+    if num == 0:
+        blocks = [data[i : i + 16384] for i in range(0, len(data), 16384)]
+        blocks = [min((encode(b), b), key=len) for b in blocks]
+        table = pack("<8sBBBBIQ", b"NCZBLOCK", 2, 1, 0, 14, len(blocks), len(data))
+        files[member] = (
+            prefix + table + b"".join(pack("<I", len(b)) for b in blocks) + b"".join(blocks)
+        )
+        (folder / "Standard.xcz").write_bytes(xci(files))
+        # XCZ writers may reserve space before data, omit HFS hashes
+        # and retain the original cartridge header.
+        header = (folder / "Cartridge.xci").read_bytes()[:0xF000]
+        (folder / "Cartridge.xcz").write_bytes(header + sparse_hfs({"secure": sparse_hfs(files)}))
+
+
+def sparse_hfs(files):
+    names = b"".join(name.encode() + bytes(1) for name in files)
+    offset = 0x8000 - 16 - 64 * len(files) - len(names)
+    records = pack("<4sIII", b"HFS0", len(files), len(names), 0)
+    name_offset = 0
+    for name, data in files.items():
+        records += pack("<QQI44x", offset, len(data), name_offset)
+        offset += len(data)
+        name_offset += len(name) + 1
+    return (records + names).ljust(0x8000, bytes(1)) + b"".join(files.values())

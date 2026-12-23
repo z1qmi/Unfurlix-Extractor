@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.2.0) · 2026-12-23
+
+- Open NSZ and XCZ directly through the file pickers or drag and drop. Mix compressed and ordinary packages in one job.
+- Restore compressed members locally with content ID verification, disk checks, byte counts and cancellation. Existing cleanup settings apply.
+- Support solid Zstandard and NCZBLOCK v2 type 1 blocks up to 64 MiB. Standalone NCZ files are unsupported.
+
 ## [0.1.2](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.1.2) · 2026-12-19
 
 DLC files now go under `dlc/<TitleID>/romfs/` to match FE3H Recomp’s documented layout. Packs with multiple Data indices retain separate index folders above each `romfs`. Existing extractions are unchanged.

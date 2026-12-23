@@ -31,9 +31,12 @@ from PySide6.QtWidgets import (
 )
 
 from . import __version__
+from .backend import FORMATS
 from .settings import Options
 from .style import apply_theme, mark
 from .worker import Worker
+
+GAME_FILTER = "Game files (" + " ".join("*" + ext for ext in FORMATS) + ")"
 
 
 class CheckBox(QCheckBox):
@@ -228,8 +231,8 @@ class Window(QMainWindow):
             a,
             "base",
             "Base game",
-            "Select an NSP, XCI or NCA file",
-            "Game files (*.nsp *.xci *.nca)",
+            "Select an NSP, NSZ, XCI, XCZ or NCA file",
+            GAME_FILTER,
         )
         a.addSpacing(3)
         self.picker(
@@ -237,7 +240,7 @@ class Window(QMainWindow):
             "update",
             "Update (optional)",
             "Select an update file",
-            "Game files (*.nsp *.xci *.nca)",
+            GAME_FILTER,
         )
         self.remove = button(" Remove", self.remove_dlc, "remove", "small")
         self.remove.setEnabled(False)
@@ -409,9 +412,7 @@ class Window(QMainWindow):
             self.flip()
 
     def pick_dlc(self):
-        self.add_paths(
-            QFileDialog.getOpenFileNames(self, "Add DLC", "", "Game files (*.nsp *.xci *.nca)")[0]
-        )
+        self.add_paths(QFileDialog.getOpenFileNames(self, "Add DLC", "", GAME_FILTER)[0])
 
     def add_paths(self, paths):
         seen = {Path(p) for p in self.dlc_paths()}
@@ -448,13 +449,15 @@ class Window(QMainWindow):
             ext = p.suffix.lower()
             if p.is_dir():
                 self.paths["output"].setText(str(p))
-            elif ext in (".xci", ".nsp", ".nca"):
+            elif ext in FORMATS:
                 games.append(str(p))
             elif ext == ".keys":
                 key = "titles" if "title" in p.stem.lower() else "keys"
                 self.paths[key].setText(str(p))
             else:
-                self.write("Skipped an unsupported file. Choose NSP, XCI, NCA or a key file.")
+                self.write(
+                    "Skipped an unsupported file. Choose NSP, NSZ, XCI, XCZ, NCA or a key file."
+                )
         pos = event.position().toPoint()
 
         def over(widget):

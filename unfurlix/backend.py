@@ -37,6 +37,9 @@ def key_home(title_path):
         yield home
 
 
+FORMATS = {".xci": "xci", ".xcz": "xcz", ".nsp": "pfs", ".nsz": "pfs", ".nca": "nca"}
+
+
 class NSTool:
     def __init__(self, executable, keys, home, log, interrupted):
         self.executable = executable
@@ -59,7 +62,7 @@ class NSTool:
         self.log("NSTool v1.9.2 verified.")
 
     def call(self, path, *, tickets=(), base=None, extracts=(), merging=False):
-        kind = {".xci": "xci", ".nsp": "pfs", ".nca": "nca"}[path.suffix.lower()]
+        kind = FORMATS[path.suffix.lower()]
         args = ["-k", self.keys, "-t", kind]
         for ticket in dict.fromkeys(tickets):
             args += ["--tik", ticket]

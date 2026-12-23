@@ -16,10 +16,28 @@ def package():
     subprocess.run([binary, "--self-test"], timeout=60, check=True)
     reader = CArchiveReader(str(binary))
     names = {name.replace("\\", "/"): name for name in reader.toc}
-    forbidden = (".keys", ".nsp", ".nsz", ".xci", ".xcz", ".nca", ".tik", ".cert", "settings.json")
+    forbidden = (
+        ".keys",
+        ".nsp",
+        ".nsz",
+        ".xci",
+        ".xcz",
+        ".nca",
+        ".ncz",
+        ".tik",
+        ".cert",
+        "settings.json",
+    )
     if any(n.lower().endswith(forbidden) for n in names):
         raise RuntimeError("Unexpected private file in executable")
-    for item in ["unfurlix/native/nstool.exe", "LICENSE", "notices/NSTool.txt"]:
+    for item in [
+        "unfurlix/native/nstool.exe",
+        "LICENSE",
+        "notices/NSTool.txt",
+        "notices/PyCryptodome.txt",
+        "notices/Zstandard.txt",
+        "notices/python-zstandard.txt",
+    ]:
         if reader.extract(names[item]) != (root / item).read_bytes():
             raise RuntimeError("Bundled content differs from " + item)
     output = root / "release"

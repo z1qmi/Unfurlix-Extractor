@@ -5,7 +5,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from .backend import BUNDLED_TOOL, NSTool, key_home
+from .backend import BUNDLED_TOOL, FORMATS, NSTool, key_home
+from .compression import restore, unpack_xcz
 from .metadata import APP, DLC, PATCH, Problem, Title, classify, read_cnmt, valid_name
 
 
@@ -79,8 +80,8 @@ class Job:
         ]
         if len(set(sources)) != len(sources):
             raise Problem("A game file was selected more than once.")
-        if any(p.suffix.lower() not in (".nsp", ".xci", ".nca") for p in sources):
-            raise Problem("Use only NSP, XCI or NCA files.")
+        if any(p.suffix.lower() not in FORMATS for p in sources):
+            raise Problem("Use only NSP, NSZ, XCI, XCZ or NCA files.")
         if not o.output:
             raise Problem("Choose a local destination folder.")
         out = Path(o.output).resolve()
@@ -90,7 +91,9 @@ class Job:
         total = sum(p.stat().st_size for p in sources)
         unpack = sum(p.stat().st_size for p in sources if p.suffix.lower() != ".nca")
         space(out, total + unpack)
-        self.log(f"Estimated working space · {(total + unpack + 64 * 1024**2) / 1024**3:.2f} GiB.")
+        self.log(
+            f"Initial space estimate before decompression · {(total + unpack + 64 * 1024**2) / 1024**3:.2f} GiB."
+        )
         with key_home(titles) as home:
             self.ns = NSTool(BUNDLED_TOOL, keys, home, self.log, self.interrupted)
             self.ns.probe()
@@ -116,9 +119,16 @@ class Job:
         return dest
 
     def unpack(self, path, index):
-        xci = path.suffix.lower() == ".xci"
+        xci = FORMATS[path.suffix.lower()] == "xci"
         folder = self.work / f"input{index}"
-        self.log(f"Inspecting package {index + 1} · {'XCI' if xci else 'NSP'}.")
+        self.log(f"Inspecting package {index + 1} · {path.suffix[1:].upper()}.")
+        if path.suffix.lower() == ".xcz":
+            items = unpack_xcz(path, folder, self.ns.check)
+        else:
+            items = self.unpack_standard(path, folder, xci)
+        return self.inspect_members(path, index, folder, items)
+
+    def unpack_standard(self, path, folder, xci):
         tree = self.ns.call(path)
         expected = [p[1:] for p in tree.files if p[0] == "secure"] if xci else tree.files
         if not expected:
@@ -126,8 +136,16 @@ class Job:
         self.log(f"Unpacking {len(expected):,} package files.")
         self.ns.call(path, extracts=[("/secure" if xci else "/", folder)])
         verify(folder, expected, self.ns.check)
-        items = [folder.joinpath(*p) for p in expected]
-        ncas = [p for p in items if p.suffix.lower() == ".nca"]
+        return [folder.joinpath(*p) for p in expected]
+
+    def inspect_members(self, path, index, folder, items):
+        ncas = []
+        for item in items:
+            self.ns.check()
+            if item.suffix.lower() == ".ncz":
+                ncas.append(restore(item, self.ns.check, space, self.log))
+            elif item.suffix.lower() == ".nca":
+                ncas.append(item)
         tickets = [p for p in items if p.suffix.lower() == ".tik"]
         files = {p.name.lower().split(".")[0]: p for p in ncas}
         if len(files) != len(ncas):
