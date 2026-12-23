@@ -99,7 +99,26 @@ class LocalTests(unittest.TestCase):
 
     def test_missing_outputs(self):
         with self.assertRaises(Problem):
-            verify(self.root, [("missing",)], lambda: None)
+            verify(self.root, [("missing",)], lambda: None, {self.root / "missing": 0})
+
+    def test_exact_tree_and_lengths(self):
+        marker = self.root / "marker"
+        marker.touch()
+        sizes = {marker: 0}
+        expected = [("marker",)]
+        verify(self.root, expected, lambda: None, sizes)
+        for invalid in ([], expected * 2):
+            with self.assertRaises(Problem):
+                verify(self.root, invalid, lambda: None, sizes)
+        with self.assertRaisesRegex(Problem, "Missing source"):
+            verify(self.root, expected, lambda: None, {})
+        for content in (b"", b"abc"):
+            marker.write_bytes(content)
+            with self.assertRaisesRegex(Problem, "Incomplete"):
+                verify(self.root, expected, lambda: None, {marker: 4})
+        (self.root / "unexpected").touch()
+        with self.assertRaisesRegex(Problem, "Unexpected file"):
+            verify(self.root, expected, lambda: None, {marker: 3})
 
     def test_truncated_cnmt(self):
         path = self.root / "bad.cnmt"
@@ -121,6 +140,28 @@ class LocalTests(unittest.TestCase):
                 ["-c", "print('[WARNING] NCA Partition 2 not readable. (secret)')"], merging=True
             )
         self.assertNotIn("secret", str(result.exception) + str(logs))
+        self.assertIn("NCA Partition 2 not readable.", str(logs))
+
+    def test_diagnostics_are_sanitized(self):
+        logs = []
+        ns = NSTool(Path(sys.executable), None, self.root, logs.append, lambda: False)
+        warning = (
+            "[WARNING] NCA Partition 1 not readable. (SparseStorage: Not currently supported.)"
+        )
+        lines = [
+            warning,
+            warning,
+            '[nstool::KeyBagInitializer WARNING] TitleKey for "abc": "private" has incorrect length.',
+            "[WARNING] title_key = hidden",
+            "[WARNING] Ticket " + "ab" * 16 + " is corrupted.",
+            "[nstool ERROR] Corrupt NCA: File too small.",
+        ]
+        with self.assertRaises(Problem):
+            ns._run(["-c", f"print({chr(10).join(lines)!r}, end='')"])
+        self.assertEqual(logs.count("NSTool " + warning), 1)
+        self.assertIn("Corrupt NCA: File too small.", str(logs))
+        for value in ("private", "hidden", "ab" * 16):
+            self.assertNotIn(value, str(logs))
 
     def test_tree_and_traversal(self):
         r = Report()
@@ -256,6 +297,37 @@ class Integration(unittest.TestCase):
         self.assertEqual(dest.name, "Sample Game")
         self.assertEqual((dest / "romfs/note.txt").read_text(), "Sample Game")
         self.assertEqual(Path(self.o.base).read_bytes(), original)
+
+    def test_truncated_dlc_retains_work(self):
+        self.o.dlc = [self.file("Extra One.nsp")]
+        original = NSTool.call
+
+        def truncate(tool, path, **kwargs):
+            report = original(tool, path, **kwargs)
+            for output in report.sizes:
+                if "dlc" in output.parts and output.name == "note.txt":
+                    output.write_bytes(b"")
+            return report
+
+        with patch.object(NSTool, "call", truncate), self.assertRaisesRegex(Problem, "Incomplete"):
+            self.extract()
+        self.assertTrue(self.job.work.is_dir())
+        self.assertIsNone(self.job.result)
+        self.assertFalse((Path(self.o.output) / "Sample Game").exists())
+
+    def test_zero_byte_dlc_markers(self):
+        generate(self.root, markers=(b"e0", b"h0"))
+        self.o.update = self.file("Patch.nsp")
+        self.o.dlc = [self.file("Extra One.nsp"), self.file("Extra Two.nsp")]
+        for cleanup in (True, False):
+            self.o.cleanup = cleanup
+            dest = self.extract()
+            self.assertEqual((dest / "romfs/note.txt").read_bytes(), b"Sample Test")
+            for i, name in enumerate(("e0", "h0"), 1):
+                pack = dest / "dlc" / f"{APP + 0x1000 + i:016X}" / "romfs"
+                self.assertEqual((pack / name).read_bytes(), b"")
+            self.assertEqual(self.job.work is None, cleanup)
+            self.assertEqual(len(list(dest.parent.glob(".unfurlix-*"))), int(not cleanup))
 
     def test_nsp_merge_and_dlc(self):
         self.o.update = self.file("Patch.nsp")

@@ -25,23 +25,43 @@ def space(folder, estimate):
         )
 
 
-def verify(folder, expected, check):
+def verify(folder, expected, check, sizes):
+    """Match every regular output to both the inspected tree and its source length."""
     if not expected:
         raise Problem("The selected archive has no files to extract.")
-    # Compare relative paths against the preflight tree, including nested files.
-    seen = set()
-    nonempty = False
+    remaining = set()
     for index, parts in enumerate(expected):
         if index % 256 == 0:
             check()
-        path = folder.joinpath(*parts)
-        key = tuple(x.casefold() for x in parts)
-        if key in seen or not path.is_file():
-            raise Problem("Missing or colliding output files. Check path lengths and the dump.")
-        seen.add(key)
-        nonempty |= path.stat().st_size > 0
-    if not nonempty:
-        raise Problem("Extracted files are all empty.")
+        key = tuple(part.casefold() for part in parts)
+        if key in remaining:
+            raise Problem("Colliding output paths in the filesystem tree.")
+        remaining.add(key)
+
+    def fail(error):
+        raise Problem("Could not inspect the extracted folder.") from error
+
+    for parent, dirs, files in os.walk(folder, onerror=fail):
+        check()
+        root = Path(parent)
+        if any((root / name).is_symlink() or (root / name).is_junction() for name in dirs):
+            raise Problem("Unexpected link in the extracted folder.")
+        for index, name in enumerate(files):
+            if index % 256 == 0:
+                check()
+            path = root / name
+            key = tuple(part.casefold() for part in path.relative_to(folder).parts)
+            if key not in remaining or path.is_symlink() or not path.is_file():
+                raise Problem("Unexpected file or link in the extracted folder.")
+            if path not in sizes:
+                raise Problem("Missing source file size. Restore the bundled NSTool build.")
+            if path.stat().st_size != sizes[path]:
+                raise Problem("Incomplete extraction. An output file size differs from its source.")
+            remaining.remove(key)
+    if remaining:
+        raise Problem(
+            f"Missing {len(remaining):,} expected file(s). Check path lengths and the dump."
+        )
 
 
 def destination(folder, stem):
@@ -134,8 +154,8 @@ class Job:
         if not expected:
             raise Problem("No game files found in the package or XCI secure partition.")
         self.log(f"Unpacking {len(expected):,} package files.")
-        self.ns.call(path, extracts=[("/secure" if xci else "/", folder)])
-        verify(folder, expected, self.ns.check)
+        written = self.ns.call(path, extracts=[("/secure" if xci else "/", folder)])
+        verify(folder, expected, self.ns.check, written.sizes)
         return [folder.joinpath(*p) for p in expected]
 
     def inspect_members(self, path, index, folder, items):
@@ -162,8 +182,8 @@ class Job:
             if layout.kind != "Meta":
                 raise Problem("Unexpected NCA type for content metadata.")
             target = folder.parent / f"meta{index}-{i}"
-            self.ns.call(nca, tickets=tickets, extracts=[("/", target)])
-            verify(target, layout.files, self.ns.check)
+            written = self.ns.call(nca, tickets=tickets, extracts=[("/", target)])
+            verify(target, layout.files, self.ns.check, written.sizes)
             for cnmt in target.rglob("*.cnmt"):
                 title = read_cnmt(cnmt, path, files, tickets)
                 if title:
@@ -203,8 +223,8 @@ class Job:
                 if preview.kind == "Meta":
                     self.log("Meta NCA selected. Exporting the content metadata.")
                     out = self.stage / "metadata"
-                    self.ns.call(raw_base, extracts=[("/", out)])
-                    verify(out, preview.files, self.ns.check)
+                    written = self.ns.call(raw_base, extracts=[("/", out)])
+                    verify(out, preview.files, self.ns.check, written.sizes)
                 elif self.o.romfs:
                     self.log("Standalone data archive · extracting RomFS only.")
                     self.extract(raw_base, preview, [], self.stage, data_only=True)
@@ -299,7 +319,7 @@ class Job:
                 f"{'Merged ' if base else ''}{'RomFS' if kind == 'romfs' else 'ExeFS'} · partition {part} · {len(expected):,} files."
             )
         space(self.stage, path.stat().st_size + (base.stat().st_size if base else 0))
-        self.ns.call(path, tickets=tickets, base=base, extracts=jobs)
+        written = self.ns.call(path, tickets=tickets, base=base, extracts=jobs)
         self.log("Checking output against the filesystem tree.")
         for target, expected in checks:
-            verify(target, expected, self.ns.check)
+            verify(target, expected, self.ns.check, written.sizes)

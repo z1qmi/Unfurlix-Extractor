@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 · 2026-12-23
+
+- Accept zero-byte files, including entire DLC packs of empty markers, when each file matches its source length.
+- Check extracted paths and lengths before publishing the result. A failed verification retains the work folder.
+- Show distinct NSTool warnings and errors with sensitive fields redacted.
+
 ## [0.2.0](https://github.com/z1qmi/Unfurlix-Extractor/releases/tag/v0.2.0) · 2026-12-23
 
 - Open NSZ and XCZ directly through the file pickers or drag and drop. Mix compressed and ordinary packages in one job.

@@ -42,6 +42,20 @@ def build(source, compiler):
     if not cxx.is_file() or not cc.is_file():
         raise SystemExit("Pass the bin folder of LLVM-MinGW using --compiler.")
     with tempfile.TemporaryDirectory(prefix="unfurlix-build-") as tmp:
+        # The upstream tree lists names only. Report source lengths during
+        # directory extraction without opening every file twice or editing the checkout.
+        original = source / "src" / "FsProcess.cpp"
+        instrumented = Path(tmp) / original.name
+        code = original.read_text(encoding="utf8")
+        before = r'fmt::print("Saving {:s}...\n", out_path.to_string());'
+        anchor = "local_fs.openFile(out_path,"
+        if code.count(before) != 1 or code.count(anchor) != 1:
+            raise SystemExit("Unexpected NSTool directory extraction source.")
+        report = r'fmt::print("Saving [{}] {:s}\n", in_stream->length(), out_path.to_string());'
+        code = code.replace(before, "").replace(anchor, report + "\n\t\t\t" + anchor)
+        instrumented.write_text(code, encoding="utf8")
+        files[files.index(original)] = instrumented
+        includes.append("-I" + str(original.parent))
 
         def compile_one(pair):
             index, path = pair

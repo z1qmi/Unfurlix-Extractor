@@ -40,6 +40,33 @@ def key_home(title_path):
 FORMATS = {".xci": "xci", ".xcz": "xcz", ".nsp": "pfs", ".nsz": "pfs", ".nca": "nca"}
 
 
+DIAGNOSTIC = re.compile(r"^\[(?:[\w:.-]+ )?(WARNING|ERROR)\]\s*(.*)$")
+
+
+def diagnostic(line):
+    """Keep NSTool's wording without echoing private fields or paths."""
+    match = DIAGNOSTIC.match(line)
+    if not match:
+        return None
+    level, text = match.groups()
+    if "KeyBagInitializer" in line or text.lower().startswith(("key:", "titlekey ", "rightsid:")):
+        text = (
+            "Key entry has incorrect length."
+            if "incorrect length" in text
+            else "Key entry could not be loaded."
+        )
+    else:
+        text = re.sub(r'"[^"]*"|\'[^\']*\'', "[redacted]", text)
+        text = re.sub(r"(?i)(?:[a-z]:[\\/]|\\\\).*", "[path]", text)
+        text = re.sub(r"(?i)(?:0x)?[a-f0-9]{16,}", "[redacted]", text)
+        text = re.sub(
+            r"(?i)(\b[\w.-]*(?:key|secret|password|token)[\w.-]*\s*[:=]).*", r"\1 [redacted]", text
+        )
+        text = re.sub(r"(?i)\b(?:secret|password|token)\b.*", "[redacted]", text)
+        text = "".join(c for c in text if c.isprintable())
+    return f"NSTool [{level}] {text[:400]}"
+
+
 class NSTool:
     def __init__(self, executable, keys, home, log, interrupted):
         self.executable = executable
@@ -47,6 +74,7 @@ class NSTool:
         self.home = home
         self.log = log
         self.interrupted = interrupted
+        self.warnings = set()
 
     def check(self):
         if self.interrupted():
@@ -95,6 +123,7 @@ class NSTool:
                 "Bundled NSTool could not start. Check local permissions or restore the app."
             )
         report = Report()
+        reported_error = False
         pending = b""
         started = last = monotonic()
         try:
@@ -104,13 +133,21 @@ class NSTool:
                 data = pending + bytes(p.readAllStandardOutput())
                 lines = data.split(b"\n")
                 pending = lines.pop()
+                done = done or p.state() == QProcess.NotRunning
                 if done and pending:
                     lines.append(pending)
                 for raw in lines:
-                    report.feed(raw.rstrip(b"\r").decode("utf8", errors="replace"))
+                    line = raw.rstrip(b"\r").decode("utf8", errors="replace")
+                    report.feed(line)
+                    message = diagnostic(line) if not probe and line.startswith("[") else None
+                    if message and message.startswith("NSTool [ERROR]"):
+                        reported_error = True
+                    if message and message not in self.warnings:
+                        self.log(message)
+                        self.warnings.add(message)
                 if len(pending) > 1048576:
                     raise Problem("Unexpected output from NSTool.")
-                if done or p.state() == QProcess.NotRunning:
+                if done:
                     break
                 if probe and monotonic() - started > 10:
                     raise Problem("NSTool did not return version information.")
@@ -129,11 +166,13 @@ class NSTool:
         # Official --help prints 'Help required' and exits 1.
         if probe:
             return report
-        if "Personalised tickets are not supported" in report.text:
-            self.log("NSTool skipped a personalised ticket. A matching title key may be required.")
-        if "NCA Header Main Signature: FAIL" in report.text:
-            self.log("Warning · NSTool could not verify the base NCA signature.")
-        if p.exitCode() != 0 or report.unreadable or report.bad_extract or " ERROR]" in report.text:
+        if (
+            p.exitCode() != 0
+            or report.unreadable
+            or report.bad_extract
+            or reported_error
+            or " ERROR]" in report.text
+        ):
             message = report.text.lower()
             if "programid diferent" in message:
                 raise Problem("NSTool rejected the base NCA. Program IDs differ.")

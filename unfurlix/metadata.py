@@ -110,11 +110,18 @@ class Report:
     tree: bool = False
     stack: list[str] = field(default_factory=list)
     writes: int = 0
+    sizes: dict[Path, int] = field(default_factory=dict)
     unreadable: bool = False
     bad_extract: bool = False
 
     def feed(self, line):
         if line.startswith("Saving "):
+            match = re.fullmatch(r"Saving \[([0-9]{1,19})\] (.+)", line)
+            if match:
+                path = Path(match[2])
+                if path in self.sizes:
+                    raise Problem("NSTool reported colliding extraction paths.")
+                self.sizes[path] = int(match[1])
             self.writes += 1
             return
         if self.tree and line.startswith(" "):

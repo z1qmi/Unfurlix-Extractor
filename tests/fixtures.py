@@ -15,12 +15,16 @@ def pfs(files):
     return pack("<4sIII", b"PFS0", len(files), len(names), 0) + entries + names + body
 
 
-def romfs(data):
+def romfs(data, name=b"note.txt"):
     sentinel = 0xFFFFFFFF
     directory = pack("<6I", 0, sentinel, sentinel, 0, sentinel, 0)
-    file = pack("<IIQQII", 0, sentinel, 0, len(data), sentinel, 8) + b"note.txt"
+    file = (
+        pack("<IIQQII", 0, sentinel, 0, len(data), sentinel, len(name))
+        + name
+        + bytes(-len(name) % 4)
+    )
     return (
-        pack("<10Q", 80, 544, 4, 548, 24, 572, 4, 576, 40, 512)
+        pack("<10Q", 80, 544, 4, 548, 24, 572, 4, 576, len(file), 512)
         + bytes(432)
         + data.ljust(32, b"\0")
         + bytes(4)
@@ -111,7 +115,7 @@ def xci(files):
     return data + root
 
 
-def generate(folder, compressed=False):
+def generate(folder, compressed=False, markers=()):
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
     key = os.urandom(32)
@@ -124,6 +128,8 @@ def generate(folder, compressed=False):
         kind = [128, 129, 130, 130][num]
         title = APP + [0, 0x800, 0x1001, 0x1002][num]
         parts = {0: (0, romfs(name.encode()))}
+        if num >= 2 and markers:
+            parts[0] = (0, romfs(b"", markers[num - 2]))
         if num < 2:
             parts[1] = (1, pfs({"logo.png": b"logo"}))
             parts[2] = (1, pfs({"main": name.encode(), "main.npdm": b"test"}))

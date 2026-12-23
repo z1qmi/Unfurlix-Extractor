@@ -1,6 +1,12 @@
 # Verification record
 
-Tested on Windows x64 with Python 3.12.10, PySide6 Essentials 6.12.1, PyInstaller 6.22.3 and NSTool v1.9.2 compiled locally from jakcron’s unmodified commit `e89ea84bd70c11b67ebec9153fb4a446f18a9d3d` and pinned submodules. No commercial games or console keys were used.
+Tested on Windows x64 with Python 3.12.10, PySide6 Essentials 6.12.1, PyInstaller 6.22.3 and NSTool v1.9.2 compiled locally from jakcron’s commit `e89ea84bd70c11b67ebec9153fb4a446f18a9d3d` and pinned submodules. No commercial games or console keys were used.
+
+## v0.2.1 results
+
+All 32 tests passed. All 17 integration tests also passed using the modules and NSTool unpacked from the v0.2.1 executable. The build script adds source lengths to NSTool directory extraction records in a temporary copy of the pinned source.
+
+A synthetic base and update merged with two DLC packages containing one empty marker each (`e0` and `h0`). Both markers survived publication with cleanup enabled and disabled. A separate test truncated a nonempty DLC file to zero after NSTool finished. Verification stopped publication and retained the work folder. Other checks cover missing, unexpected and colliding paths, missing size reports, partial writes, warning visibility and redaction. No retail packages were tested.
 
 ## v0.2.0 results
 
